@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" type="string">
+  <tags>
+    <tag language="简体中文" />
+  </tags>
+  <strings>
+    <string id="GPG_update_notice" text="Gapless Gear {NEWER} 已发布。你正在使用 {CURRENT}。" />
+    <string id="GPG_settings_title" text="Gapless Gear" />
+    <string id="GPG_settings_group_general" text="常规" />
+    <string id="GPG_settings_update_notice" text="更新通知" />
+    <string id="GPG_settings_update_notice_hint" text="每次启动游戏时，向 alkeari.com 查询一次 Gapless Gear 的最新版本，有新版本时显示一条消息。不会发送任何关于你或你的游戏的信息。" />
+  </strings>
+</base>

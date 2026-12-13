@@ -1,0 +1,337 @@
+<Project Sdk="Bannerlord.BUTRModule.Sdk/1.1.0.129">
+
+  <PropertyGroup>
+    <Version>1.0.2</Version>
+    <TargetFrameworks>net472;net6</TargetFrameworks>
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+    <Configurations>Debug;Release</Configurations>
+    <Platforms>x64</Platforms>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <NoWarn>CS0168</NoWarn>
+    <!-- The folder the source sits in stays out of the assembly, so any checkout builds the same bytes. -->
+    <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
+    <!-- SourceLink would record the checkout's own path, and the private repository's address, in the shipped pdb. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+
+    <BuildForWindows>false</BuildForWindows>
+    <BuildForWindowsStore>false</BuildForWindowsStore>
+    
+    <RootNamespace>GaplessGear</RootNamespace>
+    <AssemblyName>GaplessGear</AssemblyName>
+    <ModuleId>GaplessGear</ModuleId>
+    <ModuleName>Gapless Gear</ModuleName>
+    <ModuleUrl>https://alkeari.com/</ModuleUrl>
+    <GameFolder>$(BANNERLORD_GAME_DIR)</GameFolder>
+    <_DefaultGameFolder>$(BANNERLORD_GAME_DIR)</_DefaultGameFolder>
+    <PromptGameFolder Condition="'$(PromptGameFolder)' == ''">true</PromptGameFolder>
+    <!-- Module manually override GameVersion -->
+    <!-- <OverrideGameVersion>v1.0.0</OverrideGameVersion> -->
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildProjectDirectory)\GameFolder.user.props"
+          Condition="Exists('$(MSBuildProjectDirectory)\GameFolder.user.props')" />
+
+  <!-- The BUTR SDK warns when none of BANNERLORD_GAME_DIR, _STABLE_DIR or _BETA_DIR is set, though it builds from
+       GameFolder alone. Once a GameFolder is known (passed, or saved by the picker), hand it to that check. -->
+  <PropertyGroup Condition="'$(BANNERLORD_GAME_DIR)' == '' And '$(GameFolder)' != ''">
+    <BANNERLORD_GAME_DIR>$(GameFolder)</BANNERLORD_GAME_DIR>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PromptGameFolder)' == 'true' And Exists('$(MSBuildProjectDirectory)\GameFolder.user.props')">
+    <_ForceGameFolderPromptArgument>-ForcePrompt</_ForceGameFolderPromptArgument>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(TargetFramework) == 'net472'">
+    <!-- Steam/GOG/Epic versions of the game -->
+    <BuildForWindows>true</BuildForWindows>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework) == 'net6'">
+    <!-- Xbox Game Pass PC version of the game -->
+    <BuildForWindowsStore>true</BuildForWindowsStore>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <!-- Development Variables -->
+  <PropertyGroup>
+    <HarmonyVersion>2.4.2</HarmonyVersion>
+    <MCMVersion>5.12.2</MCMVersion>
+    <BUTRModuleLoaderVersion>1.0.1.50</BUTRModuleLoaderVersion>
+    <HarmonyExtensionsVersion>3.2.0.77</HarmonyExtensionsVersion>
+    <!--
+    <BUTRSharedVersion>3.0.0.135</BUTRSharedVersion>
+    <BUTRModuleManagerVersion>5.0.198</BUTRModuleManagerVersion>
+    -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" PrivateAssets="all" IncludeAssets="compile" />
+    <PackageReference Include="BUTR.Harmony.Analyzer" Version="1.0.1.50" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
+
+  <!-- TpacTool (MIT, szszss) reads the armor packages for the sleeve's shape; built from Armor Auto-Fit's ThirdParty\TpacTool.
+       The game ships System.Numerics.Vectors itself, so no copy goes beside the module. -->
+  <ItemGroup>
+    <Reference Include="TpacTool.Lib" HintPath="lib\$(TargetFramework)\TpacTool.Lib.dll" Private="true" />
+    <PackageReference Include="lz4net" Version="1.0.15.93" />
+  </ItemGroup>
+  <Target Name="DropGameProvidedAssemblies" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)' == 'System.Numerics.Vectors' Or '%(Filename)' == 'JetBrains.Annotations'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup Condition="$(TargetFramework) == 'net472'">
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <!--
+    The SDK reads the last line of supported-game-versions.txt as the Minimal version, and falls back
+    to the second-to-last entry when that line is empty. A trailing newline therefore moves the floor
+    up one entry in silence, and the floor is not cosmetic: it becomes the DependedModuleMetadata
+    version, the one dependency field the module manager enforces, so every player on a game older
+    than it is told the mod has a dependency conflict and cannot play.
+
+    That shipped. v3.25.0 went out with a trailing newline, declaring game v1.4.7 instead of v1.3.15,
+    and players below v1.4.7 lost the mod overnight. It was fixed by hand the same day; this makes it
+    impossible to ship again.
+  -->
+  <Target Name="VerifyGameVersionFloor" BeforeTargets="CoreCompile"
+          Condition="Exists('$(MSBuildProjectDirectory)\supported-game-versions.txt')">
+    <PropertyGroup>
+      <_SupportedVersionsText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\supported-game-versions.txt'))</_SupportedVersionsText>
+    </PropertyGroup>
+    <Error Condition="$(_SupportedVersionsText.EndsWith('%0A')) Or $(_SupportedVersionsText.EndsWith('%0D'))"
+           Text="supported-game-versions.txt ends with a newline. The SDK reads the last line as the Minimal version and falls back to the second-to-last entry when it is empty, so this silently raises the declared game floor by one entry and locks out every player on an older game. Remove the trailing newline." />
+    <!-- The SDK skips parsing the file when OverrideGameVersion is set, as the compatibility
+         scanner does, so an empty GameMinimalVersion is only wrong when nothing overrode it. -->
+    <Error Condition="'$(GameMinimalVersion)' == '' And '$(OverrideGameVersion)' == ''"
+           Text="GameMinimalVersion resolved to nothing from supported-game-versions.txt; the manifest would declare no game version at all." />
+  </Target>
+
+  <!--
+    The SDK deploys into a folder named for the module id, and only the outer build renames it to the
+    module name. A single-framework build (-p:TargetFramework=net472, say) therefore deployed and was
+    never renamed, leaving a second folder declaring the same module id next to the real one, holding
+    one framework's output. The game then warns about a duplicate module id and ignores one of them.
+
+    Both halves are closed here. The outer build clears the staging folder before any inner build
+    writes to it, so a leftover can never merge into the next deploy, and drops a marker inside it.
+    An inner build that finds no marker knows it was started on its own rather than by an outer
+    build, removes what it just staged and says why, so the installed module is left alone.
+  -->
+  <PropertyGroup>
+    <_DeployStagingMarker>.outer-build</_DeployStagingMarker>
+  </PropertyGroup>
+  <!-- A failed outer build never clears its marker, and a later standalone build would then take itself for an inner
+       one and install nothing. Inner builds evaluate seconds after the marker is written, so trust only a fresh one. -->
+  <!-- The age is read by a task, since the .NET SDK's MSBuild refuses File.GetLastWriteTimeUtc as a property function. -->
+  <UsingTask TaskName="OuterBuildMarkerFresh" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Marker ParameterType="System.String" Required="true" />
+      <Fresh ParameterType="System.Boolean" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+Fresh = System.IO.File.Exists(Marker)
+    && (System.DateTime.UtcNow - System.IO.File.GetLastWriteTimeUtc(Marker)).TotalMinutes < 10;
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="ReadOuterBuildMarker" BeforeTargets="PrepareForBuild" Condition="'$(TargetFramework)' != '' And '$(GameFolder)' != ''">
+    <OuterBuildMarkerFresh Marker="$(GameFolder)\Modules\$(ModuleId)\$(_DeployStagingMarker)">
+      <Output TaskParameter="Fresh" PropertyName="_InsideOuterBuild" />
+    </OuterBuildMarkerFresh>
+  </Target>
+
+  <Target Name="PrepareModuleStaging"
+          BeforeTargets="DispatchToInnerBuilds"
+          Condition="'$(GameFolder)' != '' And '$(ModuleId)' != '$(ModuleName)' And Exists('$(GameFolder)')">
+    <RemoveDir Directories="$(GameFolder)\Modules\$(ModuleId)" ContinueOnError="true" />
+    <MakeDir Directories="$(GameFolder)\Modules\$(ModuleId)" />
+    <WriteLinesToFile File="$(GameFolder)\Modules\$(ModuleId)\$(_DeployStagingMarker)"
+                      Lines="Written by the outer build; removed before the module is installed."
+                      Overwrite="true" />
+  </Target>
+
+  <!-- An IDE builds net472 and net6 on their own and in parallel, and both write the SDK's one staging folder, so one
+       build installs or removes it while the other is still copying into it. Hold an exclusive lock file in obj\
+       (shared by both frameworks) from the SDK's first copy to the staging removal; one older than two minutes is
+       a failed build's leftover and is taken over. -->
+  <UsingTask TaskName="StandaloneDeployLock" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <LockFile ParameterType="System.String" Required="true" />
+      <Release ParameterType="System.Boolean" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+if (Release)
+{
+    try { System.IO.File.Delete(LockFile); } catch (System.IO.IOException) { }
+}
+else
+{
+    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(LockFile));
+    var waitStart = System.DateTime.UtcNow;
+    var announced = false;
+    var held = false;
+    while (!held)
+    {
+        try
+        {
+            using (new System.IO.FileStream(LockFile, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write, System.IO.FileShare.None)) { }
+            held = true;
+        }
+        catch (System.IO.IOException)
+        {
+            try
+            {
+                if ((System.DateTime.UtcNow - System.IO.File.GetLastWriteTimeUtc(LockFile)).TotalMinutes > 2)
+                {
+                    System.IO.File.Delete(LockFile);
+                    continue;
+                }
+            }
+            catch (System.IO.IOException) { }
+            if (!announced) { Log.LogMessage(MessageImportance.High, "Waiting for the other framework build to finish deploying..."); announced = true; }
+            if ((System.DateTime.UtcNow - waitStart).TotalMinutes > 5)
+            {
+                Log.LogError("Gave up after 5 minutes waiting on the deploy lock " + LockFile);
+                return false;
+            }
+            System.Threading.Thread.Sleep(250);
+        }
+    }
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="TakeStandaloneDeployLock"
+          BeforeTargets="PostBuildCopyToModules;CopyBinariesWindows;CopyBinariesWindowsStore;CopyModule"
+          Condition="'$(TargetFramework)' != '' And '$(GameFolder)' != '' And '$(ModuleId)' != '$(ModuleName)' And Exists('$(GameFolder)') And '$(_InsideOuterBuild)' != 'true'">
+    <StandaloneDeployLock LockFile="$(MSBuildProjectDirectory)\obj\standalone-deploy.lock" />
+    <PropertyGroup><_HoldsStandaloneDeployLock>true</_HoldsStandaloneDeployLock></PropertyGroup>
+  </Target>
+
+  <Target Name="InstallStandaloneFrameworkBuild"
+          AfterTargets="CopyModule"
+          Condition="'$(TargetFramework)' != '' And '$(GameFolder)' != '' And '$(ModuleId)' != '$(ModuleName)' And '$(_InsideOuterBuild)' != 'true' And Exists('$(GameFolder)\Modules\$(ModuleId)')">
+    <ItemGroup>
+      <_StandaloneModuleFile Include="$(GameFolder)\Modules\$(ModuleId)\**\*" />
+    </ItemGroup>
+    <!-- Batched by folder: an item transform is quoted with apostrophes. -->
+    <Copy SourceFiles="@(_StandaloneModuleFile)"
+          DestinationFolder="$(GameFolder)\Modules\$(ModuleName)\%(_StandaloneModuleFile.RecursiveDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="RemoveStandaloneFrameworkStaging"
+          AfterTargets="AfterBuild"
+          Condition="'$(TargetFramework)' != '' And '$(GameFolder)' != '' And '$(ModuleId)' != '$(ModuleName)' And '$(_InsideOuterBuild)' != 'true' And Exists('$(GameFolder)\Modules\$(ModuleId)')">
+    <!-- When an IDE builds net472 and net6 on their own (no outer build, so no marker), both reach this
+         step and the first removes the folder between the second's Exists check and its delete. -->
+    <RemoveDir Directories="$(GameFolder)\Modules\$(ModuleId)" ContinueOnError="WarnAndContinue" />
+  </Target>
+
+  <Target Name="ReleaseStandaloneDeployLock" AfterTargets="RemoveStandaloneFrameworkStaging"
+          Condition="'$(_HoldsStandaloneDeployLock)' == 'true'">
+    <StandaloneDeployLock LockFile="$(MSBuildProjectDirectory)\obj\standalone-deploy.lock" Release="true" />
+  </Target>
+
+  <!--
+    The deployed folder is named for the module, not its id, so the SDK's output folder is renamed
+    after the build. It is a replacement, never a merge: an xcopy or Copy over the existing folder
+    leaves behind every file the new build no longer produces, and the versioned assembly name
+    carries the game version, so bumping supported-game-versions.txt left the previous version's DLL
+    sitting in the deployed module beside the new one for the game to load.
+
+    Runs on the outer build, once, after every inner build has deployed into the id folder; renaming
+    from an inner build would delete the other framework's output that the earlier pass just placed.
+    Skipped when the id and the name are the same, where there is nothing to rename and parking the
+    folder would move the new build away from under itself.
+
+    The replacement parks the deployed module before installing the new one, and puts it back if the
+    install fails, so a failed deploy leaves the previous module rather than none. Deleting first was
+    destructive: a running game holds the assemblies, the delete stripped every file it could reach,
+    the move then failed, and the game was left with a module folder holding no manifest and no
+    prefabs (twice on 2026-09-06, once ending in a crash reading a prefab that had been deleted from
+    under the running game). Renaming a locked folder fails while that folder is still whole.
+  -->
+  <Target Name="PromptForGameFolder"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(PromptGameFolder)' == 'true' And '$(CI)' == '' And ('$(GameFolder)' == '$(_SavedGameFolder)' Or '$(GameFolder)' == '$(_DefaultGameFolder)')">
+    <Exec Command="powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\tools\Select-GameFolder.ps1&quot; -CurrentGameFolder &quot;$(GameFolder)&quot; -ProjectDirectory &quot;$(MSBuildProjectDirectory)&quot; $(_ForceGameFolderPromptArgument)"
+          ConsoleToMSBuild="true">
+      <Output TaskParameter="ConsoleOutput" ItemName="_PickedGameFolderOutput" />
+    </Exec>
+    <PropertyGroup Condition="'@(_PickedGameFolderOutput)' != ''">
+      <GameFolder>@(_PickedGameFolderOutput)</GameFolder>
+      <_SavedGameFolder>@(_PickedGameFolderOutput)</_SavedGameFolder>
+    </PropertyGroup>
+    <Warning Condition="'@(_PickedGameFolderOutput)' == ''"
+             Text="No game folder was selected; keeping the existing GameFolder '$(GameFolder)'. Use -p:PromptGameFolder=false to suppress this prompt or -p:PromptGameFolder=true to choose again." />
+  </Target>
+
+  <Target Name="RenameModuleFolder"
+          AfterTargets="Build"
+          Condition="('$(TargetFramework)' == '' Or '$(TargetFrameworks)' == '') And '$(GameFolder)' != '' And '$(ModuleId)' != '$(ModuleName)' And Exists('$(GameFolder)\Modules\$(ModuleId)')">
+
+    <PropertyGroup>
+      <_DeployStaging>$(GameFolder)\Modules\$(ModuleId)</_DeployStaging>
+      <_DeployLive>$(GameFolder)\Modules\$(ModuleName)</_DeployLive>
+      <_DeployParked>$(GameFolder)\Modules\$(ModuleName).previous</_DeployParked>
+    </PropertyGroup>
+
+    <Delete Files="$(_DeployStaging)\$(_DeployStagingMarker)" ContinueOnError="true" />
+
+    <!-- A run that died between the two moves left the module parked and nothing live; put it back
+         before anything else, and never delete the parked copy while it is the only one. -->
+    <Exec Condition="Exists('$(_DeployParked)') And !Exists('$(_DeployLive)')"
+          Command="move &quot;$(_DeployParked)&quot; &quot;$(_DeployLive)&quot;"
+          ContinueOnError="true" />
+    <Error Condition="Exists('$(_DeployParked)') And !Exists('$(_DeployLive)')"
+           Text="'$(_DeployParked)' holds the only copy of the deployed module and could not be restored to '$(_DeployLive)'. Close Bannerlord and rename it back by hand before building again." />
+    <RemoveDir Condition="Exists('$(_DeployParked)')" Directories="$(_DeployParked)" ContinueOnError="true" />
+
+    <!-- Park the live module. A lock fails here, while it is still intact. -->
+    <Exec Condition="Exists('$(_DeployLive)')"
+          Command="move &quot;$(_DeployLive)&quot; &quot;$(_DeployParked)&quot;"
+          ContinueOnError="true">
+      <Output TaskParameter="ExitCode" PropertyName="_DeployParkExit" />
+    </Exec>
+    <Error Condition="'$(_DeployParkExit)' != '' And '$(_DeployParkExit)' != '0'"
+           Text="Could not replace the deployed module: '$(_DeployLive)' is in use. Close Bannerlord and build again. The deployed module is untouched; this build is at '$(_DeployStaging)'." />
+
+    <!-- Install the new build in its place. -->
+    <Exec Command="move &quot;$(_DeployStaging)&quot; &quot;$(_DeployLive)&quot;" ContinueOnError="true">
+      <Output TaskParameter="ExitCode" PropertyName="_DeployInstallExit" />
+    </Exec>
+
+    <!-- Failed install: the previous module goes back, so the game is never left without one. -->
+    <Exec Condition="'$(_DeployInstallExit)' != '0' And Exists('$(_DeployParked)') And !Exists('$(_DeployLive)')"
+          Command="move &quot;$(_DeployParked)&quot; &quot;$(_DeployLive)&quot;"
+          ContinueOnError="true" />
+    <Error Condition="'$(_DeployInstallExit)' != '0'"
+           Text="Could not move this build into '$(_DeployLive)'. The previously deployed module was put back; this build is at '$(_DeployStaging)'." />
+
+    <!-- Only once the new module is really in place. -->
+    <RemoveDir Condition="Exists('$(_DeployParked)') And Exists('$(_DeployLive)')"
+               Directories="$(_DeployParked)" ContinueOnError="true" />
+  </Target>
+
+  <!-- NoWarn CS0168 above is for the BUTR SDK's inline ReplaceFileText task (Basic.targets), which declares an unused
+       'ex' and cannot be edited. MSBuild applies NoWarn per project, so hand the C# compiler a list without it and
+       make CS0168 an error there: an unused variable in the mod's own code still fails the build loudly. -->
+  <Target Name="KeepUnusedVariableCheckForOwnCode" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <NoWarn>$([System.String]::Copy(';$(NoWarn);').Replace(';CS0168;', ';').Trim(';'))</NoWarn>
+      <WarningsAsErrors>$(WarningsAsErrors);CS0168</WarningsAsErrors>
+    </PropertyGroup>
+  </Target>
+</Project>

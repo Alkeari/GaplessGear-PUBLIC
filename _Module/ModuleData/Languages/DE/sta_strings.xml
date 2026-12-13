@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" type="string">
+  <tags>
+    <tag language="Deutsch" />
+  </tags>
+  <strings>
+    <string id="GPG_update_notice" text="Gapless Gear {NEWER} ist erschienen. Du verwendest {CURRENT}." />
+    <string id="GPG_settings_title" text="Gapless Gear" />
+    <string id="GPG_settings_group_general" text="Allgemein" />
+    <string id="GPG_settings_update_notice" text="Update-Hinweis" />
+    <string id="GPG_settings_update_notice_hint" text="Fragt einmal pro Spielstart bei alkeari.com nach der neuesten Version von Gapless Gear und zeigt eine Meldung, wenn eine neuere erschienen ist. Sendet nichts über dich oder dein Spiel." />
+  </strings>
+</base>
