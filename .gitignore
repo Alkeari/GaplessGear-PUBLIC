@@ -1,0 +1,25 @@
+# Build output
+/bin/
+/obj/
+
+# IDE / editor
+/.idea/
+/.vs/
+/.vscode/
+*.user
+*.suo
+*.DotSettings.user
+/GameFolder.user.props
+
+# Support folders (never built or committed)
+/.REFERENCE/
+/.Assets/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Release packages and rendered listings (Mod Publisher)
+out/
+__pycache__/

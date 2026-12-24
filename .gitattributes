@@ -1,0 +1,2 @@
+# No line-ending conversion: a checkout holds exactly the committed bytes, so every checkout builds the same package.
+* -text

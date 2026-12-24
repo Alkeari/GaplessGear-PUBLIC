@@ -1,0 +1,7 @@
+{
+ "GPG_settings_group_general": "General",
+ "GPG_settings_title": "Gapless Gear",
+ "GPG_settings_update_notice": "Update Notice",
+ "GPG_settings_update_notice_hint": "Once per game start, asks alkeari.com which version of Gapless Gear is newest and shows a message when a newer one is out. Sends nothing about you or your game.",
+ "GPG_update_notice": "Gapless Gear {NEWER} is out. You are running {CURRENT}."
+}

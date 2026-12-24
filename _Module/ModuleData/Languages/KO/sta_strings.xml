@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" type="string">
+  <tags>
+    <tag language="한국어" />
+  </tags>
+  <strings>
+    <string id="GPG_update_notice" text="Gapless Gear {NEWER} 버전이 나왔습니다. 현재 버전은 {CURRENT}입니다." />
+    <string id="GPG_settings_title" text="Gapless Gear" />
+    <string id="GPG_settings_group_general" text="일반" />
+    <string id="GPG_settings_update_notice" text="업데이트 안내" />
+    <string id="GPG_settings_update_notice_hint" text="게임을 시작할 때마다 한 번 alkeari.com에 Gapless Gear의 최신 버전을 확인하고, 새 버전이 있으면 메시지를 표시합니다. 사용자나 게임에 관한 정보는 전혀 보내지 않습니다." />
+  </strings>
+</base>
